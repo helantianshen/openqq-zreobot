@@ -1,0 +1,58 @@
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:?}
+    restart: unless-stopped
+    ports:
+      - "${BIND_ADDR}:${POSTGRES_PORT:-5432}:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_DB: ${POSTGRES_DB:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./config/init-vector.sql:/docker-entrypoint-initdb.d/10-vector.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  letta:
+    image: ${LETTA_IMAGE:?}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${BIND_ADDR:?}:${LETTA_PORT:?}:8283"
+    environment:
+      LETTA_PG_URI: postgresql://${POSTGRES_USER:?}:${POSTGRES_PASSWORD:?}@postgres:5432/${POSTGRES_DB:?}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_API_BASE: ${OPENAI_API_BASE:?}
+    volumes:
+      - letta_data:/root/.letta
+
+  redis:
+    image: ${REDIS_IMAGE:?}
+    restart: unless-stopped
+    ports:
+      - "${BIND_ADDR:?}:${REDIS_PORT:?}:6379"
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "${REDIS_MAXMEMORY:?}", "--maxmemory-policy", "${REDIS_MAXMEMORY_POLICY:?}"]
+    volumes:
+      - redis_data:/data
+
+  zerobot:
+    image: ${ZEROBOT_IMAGE:?}
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      BOT_ENV: ${BOT_ENV:?}
+      ONEBOT_WS_URL: ${ONEBOT_WS_URL:?}
+      ONEBOT_TOKEN: ${ONEBOT_TOKEN:?请填写 OneBot 访问令牌}
+    volumes:
+      - "${STICKERS_DIR:?}:/stickers"
+
+volumes:
+  pgdata:
+  letta_data:
+  redis_data:
