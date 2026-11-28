@@ -1,3 +1,6 @@
 /config/config.yaml
 /config/.prod.env
 /*.tar
+/.env
+/.env.*
+!/.env.example

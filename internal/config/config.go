@@ -16,7 +16,7 @@ type Config struct {
 	OneBotToken string
 }
 
-// Load 在生产环境读取镜像环境变量，在开发环境读取仓库根目录下的 config/config.yaml
+// Load 在生产环境读取进程环境变量，在开发环境读取仓库根目录下的 config/config.yaml
 func Load() (Config, error) {
 	var cfg Config
 	if os.Getenv("BOT_ENV") == "production" {
