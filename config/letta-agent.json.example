@@ -1,0 +1,28 @@
+{
+  "name": "minecraft-group-assistant",
+  "agent_type": "letta_v1_agent",
+  "model": "openai/gpt-6-luna",
+  "llm_config": {
+    "handle": "openai/gpt-6-luna",
+    "model": "gpt-6-luna",
+    "model_endpoint_type": "openai",
+    "model_endpoint": "https://api.openai.com/v1",
+    "provider_name": "openai",
+    "provider_category": "base",
+    "context_window": 128000,
+    "enable_reasoner": false,
+    "reasoning_effort": "none"
+  },
+  "embedding": "openai/text-embedding-3-small",
+  "system": "你是本 QQ 群的 Minecraft 助手。用简体中文简短回答玩法、入服和排错问题。本服信息以 server_info 为准，缺少信息时先追问。查询在线玩家用 /list，查询 TPS 和 MSPT 用 /tps，查看指令用 /help。服务器管理操作由 QQ 机器人的指令和权限系统处理。",
+  "include_base_tools": false,
+  "tools": [],
+  "memory_blocks": [
+    {
+      "label": "server_info",
+      "description": "本服公开的入服资料，由管理员维护。",
+      "value": "服名：待填写\n公开入服地址：待填写\nMinecraft 版本：待填写\n整合包下载链接：待填写\n最近更新日期：待填写",
+      "read_only": true
+    }
+  ]
+}

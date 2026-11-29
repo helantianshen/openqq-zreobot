@@ -12,24 +12,37 @@ import (
 	"github.com/spf13/viper"
 )
 
-// Config 保存 OneBot 连接、访问限制和 Minecraft RCON 配置
+// Config 保存 OneBot 连接、访问限制、Minecraft RCON 和群问答配置
 type Config struct {
 	OneBotURL         string
 	OneBotToken       string
 	AllowedGroupIDs   map[int64]struct{}
 	AllowedPrivateIDs map[int64]struct{}
 	RCON              RCONConfig
+	AI                AIConfig
 }
 
 // Load 在生产环境读取进程环境变量，在开发环境读取仓库根目录下的 config/config.yaml
 func Load() (Config, error) {
 	var cfg Config
 	var rconJSON []byte
+	var ai aiSettings
 	readIDs := readEnvIDs
 	if os.Getenv("BOT_ENV") == "production" {
 		cfg.OneBotURL = os.Getenv("ONEBOT_WS_URL")
 		cfg.OneBotToken = os.Getenv("ONEBOT_TOKEN")
 		rconJSON = []byte(strings.TrimSpace(os.Getenv("RCON_CONFIG")))
+		ai = aiSettings{
+			groupID: os.Getenv("AI_GROUP_ID"),
+			baseURL: os.Getenv("LETTA_BASE_URL"),
+			agentID: os.Getenv("LETTA_AGENT_ID"),
+			redis: redisSettings{
+				address:      os.Getenv("AI_REDIS_ADDRESS"),
+				bufferLimit:  os.Getenv("AI_REDIS_BUFFER_LIMIT"),
+				retention:    os.Getenv("AI_REDIS_RETENTION"),
+				contextLimit: os.Getenv("AI_REDIS_CONTEXT_LIMIT"),
+			},
+		}
 	} else {
 		reader := viper.New()
 		reader.SetConfigFile("config/config.yaml")
@@ -38,6 +51,17 @@ func Load() (Config, error) {
 		}
 		cfg.OneBotURL = reader.GetString("onebot.ws_url")
 		cfg.OneBotToken = reader.GetString("onebot.token")
+		ai = aiSettings{
+			groupID: reader.GetString("ai.group_id"),
+			baseURL: reader.GetString("ai.letta_base_url"),
+			agentID: reader.GetString("ai.letta_agent_id"),
+			redis: redisSettings{
+				address:      reader.GetString("ai.redis.address"),
+				bufferLimit:  reader.GetString("ai.redis.buffer_limit"),
+				retention:    reader.GetString("ai.redis.retention"),
+				contextLimit: reader.GetString("ai.redis.context_limit"),
+			},
+		}
 		var err error
 		rconJSON, err = encodeRCONSection(reader.Get("rcon"))
 		if err != nil {
@@ -64,6 +88,10 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	cfg.RCON, err = parseRCONConfig(rconJSON, cfg.AllowedPrivateIDs)
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.AI, err = parseAIConfig(ai, cfg.AllowedGroupIDs)
 	if err != nil {
 		return Config{}, err
 	}
