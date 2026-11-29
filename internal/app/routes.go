@@ -1,0 +1,28 @@
+package app
+
+import (
+	"github.com/helantianshen/openqq-zerobot/internal/config"
+	"github.com/helantianshen/openqq-zerobot/internal/handler"
+	"github.com/helantianshen/openqq-zerobot/internal/minecraft"
+
+	zero "github.com/wdvxdr1123/ZeroBot"
+)
+
+// registerCommands 按权限分组注册指令，新增帮助和 RCON 指令在群聊可用
+func registerCommands(cfg config.Config, commands *minecraft.Commands) {
+	allowSource := allowMessage(cfg)
+
+	public := zero.New()
+	admin := zero.New()
+	public.UsePreHandler(allowSource)
+	admin.UsePreHandler(allowSource)
+	admin.UseMidHandler(requireAdmin)
+
+	public.OnFullMatch("/ping").Handle(handler.Ping)
+	admin.OnFullMatch("/ping-admin").Handle(handler.Ping)
+	public.OnFullMatch("/list", zero.OnlyGroup).Handle(handler.List(commands))
+	public.OnFullMatch("/help", zero.OnlyGroup).Handle(handler.Help)
+	admin.OnFullMatch("/help-admin", zero.OnlyGroup).Handle(handler.HelpAdmin)
+	registerGroupRCON(public, commands, publicRCONRoutes)
+	registerGroupRCON(admin, commands, adminRCONRoutes)
+}

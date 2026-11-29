@@ -29,6 +29,8 @@ services:
       LETTA_PG_URI: postgresql://${POSTGRES_USER:?}:${POSTGRES_PASSWORD:?}@postgres:5432/${POSTGRES_DB:?}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_API_BASE: ${OPENAI_API_BASE:?}
+      LETTA_DEFAULT_LLM_HANDLE: ${LETTA_DEFAULT_LLM_HANDLE:?}
+      LETTA_DEFAULT_EMBEDDING_HANDLE: ${LETTA_DEFAULT_EMBEDDING_HANDLE:?}
     volumes:
       - letta_data:/root/.letta
 
@@ -48,7 +50,10 @@ services:
     environment:
       BOT_ENV: ${BOT_ENV:?}
       ONEBOT_WS_URL: ${ONEBOT_WS_URL:?}
+      ALLOWED_PRIVATE_IDS: "${ALLOWED_PRIVATE_IDS:-}"
+      ALLOWED_GROUP_IDS: "${ALLOWED_GROUP_IDS:-}"
       ONEBOT_TOKEN: ${ONEBOT_TOKEN:?请填写 OneBot 访问令牌}
+      RCON_CONFIG: "${RCON_CONFIG:-}"
     volumes:
       - "${STICKERS_DIR:?}:/stickers"
 

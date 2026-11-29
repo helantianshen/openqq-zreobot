@@ -3,6 +3,7 @@ module github.com/helantianshen/openqq-zerobot
 go 1.27.4
 
 require (
+	github.com/discohaus/go-rcon v0.6.2
 	github.com/spf13/viper v1.21.0
 	github.com/wdvxdr1123/ZeroBot v1.8.2
 )
@@ -27,6 +28,6 @@ require (
 	github.com/tidwall/pretty v1.2.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.4 // indirect
 	golang.org/x/net v0.26.0 // indirect
-	golang.org/x/sys v0.29.0 // indirect
+	golang.org/x/sys v0.42.0 // indirect
 	golang.org/x/text v0.28.0 // indirect
 )

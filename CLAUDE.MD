@@ -5,7 +5,7 @@
 - 每套 Compose 部署只维护一份环境文件，以根目录的 `.env.example` 为模板，通过 `--env-file` 指定。单独运行 ZeroBot 时参考 `config/.prod.env.example`。新增 ZeroBot 环境变量时，同步两份模板的变量名、用途和 Compose 注入配置。
 - 在开发机执行 `./build-image.sh openqq-zerobot:0.1.0` 构建镜像，跨架构时设置目标服务器的 `GOARCH`。执行 `docker save -o openqq-zerobot.tar openqq-zerobot:0.1.0` 导出镜像归档。
 - 将 `openqq-zerobot.tar` 上传至服务器，在归档所在目录执行 `docker load -i openqq-zerobot.tar` 导入镜像。生产配置由 Compose 在启动容器时注入。
-- 部署、校验和首次启动步骤见 README.md。首次验证用另一账号私聊发送 /ping，确认收到 pong
+- 部署、校验和首次启动步骤见 README.md。首次验证用私聊白名单内的账号私聊发送 /ping，确认收到 pong
 ## 代码组织
 
 - `cmd/bot` 负责调用配置加载函数、报告启动错误并启动应用。`internal/config` 统一选择配置来源、校验配置并返回具体类型；由进程入口决定是否退出。

@@ -1,6 +1,6 @@
 # openqq-zreobot
 
-基于 Go 和 ZeroBot 的 QQ 机器人，通过 OneBot v11 正向 WebSocket 连接已部署的 OpenQQ。私聊或群聊发送 `/ping`，机器人会在当前会话回复 `pong`。
+基于 Go 和 ZeroBot 的 QQ 机器人，通过 OneBot v11 正向 WebSocket 连接已部署的 OpenQQ。在已授权的私聊或群聊中发送 `/ping`，机器人会在当前会话回复 `pong`。
 
 ## 本地开发
 
@@ -9,6 +9,50 @@
 ```bash
 cp -n config/config.yaml.example config/config.yaml
 go run ./cmd/bot
+```
+
+在 `config/config.yaml` 中填写允许响应的群号和私聊 QQ 号。
+
+```yaml
+access:
+  allowed_group_ids: [123456789, 987654321]
+  allowed_private_ids: [100000001, 100000002]
+```
+
+Compose 部署时，对应设置 `ALLOWED_GROUP_IDS=123456789,987654321` 和 `ALLOWED_PRIVATE_IDS=100000001,100000002`。两份名单独立生效，留空会关闭对应入口。号码必须是正整数，格式错误会导致启动失败。
+
+管理员可发送 `/ping-admin` 验证权限，成功时机器人回复 `pong`。
+
+`/ping` 向名单内的群成员和私聊用户开放，白名单私聊用户也可执行 `/ping-admin`。在白名单群内，机器人按 OneBot v11 的 `sender.role` 识别群主和管理员。事件缺少角色时，通过 `get_group_member_info` 查询群成员身份。名单外的群和私聊均静默忽略。
+
+在白名单群发送 `/help` 查看普通指令。群主和管理员可发送 `/help-admin` 查看管理指令。新增的帮助和 Minecraft 指令均在群聊使用。
+
+请从消息开头发送指令，例如 `/tps`。夹在正文中或放在引用、提及之后的命令不会触发。
+
+## Minecraft 在线玩家查询
+
+在白名单群发送 `/list` 可查询该群绑定的 Minecraft 服务器。多个群可以共用一台服务器。未绑定时回复“未配置 RCON”。连接、认证、命令执行或响应解析失败时回复“RCON 异常”，详情记入机器人日志。
+
+`/tps` 查询 Java 版 1.20.3 及更新版本服务器的 TPS、MSPT 和运行状态。踢人、封禁、解封、封禁名单和天气指令由群主和管理员执行。IP 管理指令支持 IPv4。机器人会记录写操作的操作者、目标服和执行结果，日志中的命令会省略原因文本。
+
+本地在 `config/config.yaml` 中配置群服映射。将服务器地址和密码替换为实际值。
+
+```yaml
+rcon:
+  timeout: 3s
+  servers:
+    main:
+      address: "127.0.0.1:25575"
+      password: "填写密码"
+  group_servers:
+    "123456789": main
+    "987654321": main
+```
+
+生产环境在 `--env-file` 指定的文件中将同一结构填入 `RCON_CONFIG`，使用单引号包裹单行 JSON。配置留空时，白名单群发送 `/list` 会收到“未配置 RCON”。
+
+```dotenv
+RCON_CONFIG='{"timeout":"3s","servers":{"main":{"address":"127.0.0.1:25575","password":"填写密码"}},"group_servers":{"123456789":"main","987654321":"main"}}'
 ```
 
 ## 单机容器部署
