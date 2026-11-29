@@ -29,6 +29,67 @@ Compose 部署时，对应设置 `ALLOWED_GROUP_IDS=123456789,987654321` 和 `AL
 
 请从消息开头发送指令，例如 `/tps`。夹在正文中或放在引用、提及之后的命令不会触发。
 
+## 群聊文字和图片问答
+
+在 Letta 中为每个启用 AI 的群创建专用 Agent。JSON 模板中有对话模型、提示词和本服资料。
+
+### 填写 Agent 配置
+
+从 `config/letta-agent.json.example` 复制一份 `config/letta-agent.json`。填写 `server_info` 的 `value`，JSON 字符串用 `\n` 换行。服务器资料由管理员维护，Agent 可以读取。
+
+文字和图片共用 Agent 的 GPT-6 Luna。Letta 0.16.8 通过 `llm_config` 指定这个模型。该版本用 Chat Completions 调用 GPT-6 Luna，模板的工具列表为空。将来使用支持 GPT-6 函数调用的 Letta 版本时，可以挂载 `conversation_search` 和 `archival_memory_search` 恢复检索。
+
+新建群 Agent 时，填写 `name` 后可以把这份 JSON 直接提交给 Letta。
+
+```bash
+curl --fail-with-body --json @config/letta-agent.json http://127.0.0.1:8283/v1/agents/
+```
+
+应用到已有群 Agent 时，使用原 `letta_agent_id` 更新模型和提示词，再同步记忆块和工具，以保留已有对话。 [Letta 更新 Agent](https://docs.letta.com/api/typescript/resources/agents/methods/update) · [Letta 记忆块](https://docs.letta.com/v1-sdk/memory/memory-blocks) · [Letta 挂载工具](https://docs.letta.com/api/typescript/resources/agents/subresources/tools/methods/attach)
+
+### 将 QQ 群绑定到 Agent
+
+将启用 AI 的群加入 `access.allowed_group_ids`，再在 `ai.groups` 中填写群号和 Agent ID。Letta 地址由各群共用。
+
+```yaml
+access:
+  allowed_group_ids: [123456789, 987654321]
+ai:
+  letta_base_url: "http://127.0.0.1:8283"
+  groups:
+    "123456789": "agent-123e4567-e89b-42d3-8456-426614174000"
+    "987654321": "agent-223e4567-e89b-42d3-8456-426614174001"
+```
+
+Compose 部署时，在同一份环境文件中填写 `ALLOWED_GROUP_IDS`、`LETTA_BASE_URL` 和 `AI_GROUP_AGENTS`。群映射使用单行 JSON。
+
+```dotenv
+ALLOWED_GROUP_IDS=123456789,987654321
+LETTA_BASE_URL=http://127.0.0.1:8283
+AI_GROUP_AGENTS='{"123456789":"agent-123e4567-e89b-42d3-8456-426614174000","987654321":"agent-223e4567-e89b-42d3-8456-426614174001"}'
+```
+
+旧的 `ai.group_id` 和 `ai.letta_agent_id` 或 `AI_GROUP_ID` 和 `LETTA_AGENT_ID` 仍可使用，也可以与新映射合并。同一个群的两处绑定须一致，每个 Agent 只绑定一个群。各群分别保存对话和 Redis 上下文，也能同时提问。
+
+启动后在测试群发送 `@机器人 新手第一天要准备什么？`。识图时，在同一条消息里发 `@机器人`、一张图片和问题，例如“这张图里从左到右是什么颜色？”。也可以只提及机器人并附图，机器人会描述图片。图片由 OpenQQ 的 `get_image` 提供，支持不超过 16 MiB 的 PNG、JPEG 和 WebP。机器人会引用原消息回复。
+
+### 配置群聊上下文
+
+本地开发在 `config/config.yaml` 的 `ai.redis` 下填写 Redis 地址和限制。
+
+```yaml
+ai:
+  redis:
+    address: "127.0.0.1:6379"
+    buffer_limit: 100
+    retention: 2h
+    context_limit: 30
+```
+
+Compose 部署在同一份环境文件中设置 `AI_REDIS_ADDRESS`、`AI_REDIS_BUFFER_LIMIT`、`AI_REDIS_RETENTION` 和 `AI_REDIS_CONTEXT_LIMIT`。地址填写宿主机可访问的 Redis 端口，留空时关闭缓存。
+
+缓存按群读取最近 2 小时内的最多 100 条消息。提及或回复机器人时，最多带上自上次成功提交给 Letta 后的 30 条前文，并单独补上明确引用的消息。普通群消息先写入 Redis，确定性指令走原有路由。图片仅缓存占位和标识，直接附图或引用图片提问时才向 OpenQQ 取图。
+
 ## Minecraft 指令与服务器授权
 
 在白名单群发送 `/list` 可查询该群绑定的 Minecraft 服务器。多个群可以共用一台服务器。未绑定时回复“未配置 RCON”。连接、认证、命令执行或响应解析失败时回复“RCON 异常”，详情记入机器人日志。
