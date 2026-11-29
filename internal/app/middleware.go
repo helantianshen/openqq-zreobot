@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/helantianshen/openqq-zerobot/internal/config"
+	"github.com/helantianshen/openqq-zerobot/internal/handler"
 
 	zero "github.com/wdvxdr1123/ZeroBot"
 )
@@ -29,12 +30,20 @@ func requireAdmin(ctx *zero.Ctx) bool {
 		return true
 	case "group":
 		role := groupSenderRole(ctx)
+		matched, isRCON := ctx.State[rconMatchKey].(*rconMatch)
 		if role == "owner" || role == "admin" {
+			if isRCON {
+				matched.role = role
+			}
 			return true
+		}
+		if isRCON {
+			handler.ReplyToGroup(ctx, "仅群管理员或群主可执行该指令")
+			return false
 		}
 	}
 
-	ctx.Send("没有权限")
+	handler.Reply(ctx, "没有权限")
 	return false
 }
 

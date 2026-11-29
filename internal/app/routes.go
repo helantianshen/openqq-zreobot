@@ -8,7 +8,7 @@ import (
 	zero "github.com/wdvxdr1123/ZeroBot"
 )
 
-// registerCommands 按权限分组注册指令，/list 仅匹配群聊
+// registerCommands 按权限分组注册指令，新增帮助和 RCON 指令在群聊可用
 func registerCommands(cfg config.Config, commands *minecraft.Commands) {
 	allowSource := allowMessage(cfg)
 
@@ -21,4 +21,8 @@ func registerCommands(cfg config.Config, commands *minecraft.Commands) {
 	public.OnFullMatch("/ping").Handle(handler.Ping)
 	admin.OnFullMatch("/ping-admin").Handle(handler.Ping)
 	public.OnFullMatch("/list", zero.OnlyGroup).Handle(handler.List(commands))
+	public.OnFullMatch("/help", zero.OnlyGroup).Handle(handler.Help)
+	admin.OnFullMatch("/help-admin", zero.OnlyGroup).Handle(handler.HelpAdmin)
+	registerGroupRCON(public, commands, publicRCONRoutes)
+	registerGroupRCON(admin, commands, adminRCONRoutes)
 }

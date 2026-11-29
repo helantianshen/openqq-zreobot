@@ -23,13 +23,7 @@ func (c *Commands) ListPlayers(groupID int64) (OnlinePlayers, error) {
 	if !ok {
 		return OnlinePlayers{}, ErrNotConfigured
 	}
-	server := c.servers[serverID]
-	raw, err := executeRCON(
-		server.Address,
-		server.Password,
-		"list",
-		c.timeout,
-	)
+	raw, err := c.execute(serverID, "list")
 	if err != nil {
 		return OnlinePlayers{}, fmt.Errorf("服务器 %s：%w", serverID, err)
 	}

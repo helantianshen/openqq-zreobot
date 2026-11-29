@@ -12,10 +12,16 @@ import (
 // Run 注册指令并启动机器人，阻塞至框架退出
 func Run(cfg config.Config) {
 	registerCommands(cfg, minecraft.NewCommands(cfg.RCON))
+	runBot(driver.NewWebSocketClient(cfg.OneBotURL, cfg.OneBotToken))
+}
+
+func runBot(oneBotDriver zero.Driver) {
 	zero.RunAndBlock(&zero.Config{
 		CommandPrefix: "/",
+		// 保留提及段，避免其后面的文本在匹配时变成消息开头
+		KeepAtMeMessage: true,
 		Driver: []zero.Driver{
-			driver.NewWebSocketClient(cfg.OneBotURL, cfg.OneBotToken),
+			oneBotDriver,
 		},
 	}, nil)
 }
