@@ -53,6 +53,7 @@ services:
       ALLOWED_PRIVATE_IDS: "${ALLOWED_PRIVATE_IDS:-}"
       ALLOWED_GROUP_IDS: "${ALLOWED_GROUP_IDS:-}"
       ONEBOT_TOKEN: ${ONEBOT_TOKEN:?请填写 OneBot 访问令牌}
+      RCON_CONFIG: "${RCON_CONFIG:-}"
     volumes:
       - "${STICKERS_DIR:?}:/stickers"
 

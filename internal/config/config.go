@@ -18,15 +18,18 @@ type Config struct {
 	OneBotToken       string
 	AllowedGroupIDs   map[int64]struct{}
 	AllowedPrivateIDs map[int64]struct{}
+	RCON              RCONConfig
 }
 
 // Load 在生产环境读取进程环境变量，在开发环境读取仓库根目录下的 config/config.yaml
 func Load() (Config, error) {
 	var cfg Config
 	var readIDs func(string) (map[int64]struct{}, error)
+	var rconJSON []byte
 	if os.Getenv("BOT_ENV") == "production" {
 		cfg.OneBotURL = os.Getenv("ONEBOT_WS_URL")
 		cfg.OneBotToken = os.Getenv("ONEBOT_TOKEN")
+		rconJSON = []byte(strings.TrimSpace(os.Getenv("RCON_CONFIG")))
 		readIDs = func(key string) (map[int64]struct{}, error) {
 			name := strings.ToUpper(key)
 			raw := strings.TrimSpace(os.Getenv(name))
@@ -43,6 +46,11 @@ func Load() (Config, error) {
 		}
 		cfg.OneBotURL = reader.GetString("onebot.ws_url")
 		cfg.OneBotToken = reader.GetString("onebot.token")
+		var err error
+		rconJSON, err = encodeRCONSection(reader.Get("rcon"))
+		if err != nil {
+			return Config{}, err
+		}
 		readIDs = func(key string) (map[int64]struct{}, error) {
 			name := "access." + key
 			raw := reader.Get(name)
@@ -77,6 +85,10 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	cfg.AllowedPrivateIDs, err = readIDs("allowed_private_ids")
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.RCON, err = parseRCONConfig(rconJSON)
 	if err != nil {
 		return Config{}, err
 	}

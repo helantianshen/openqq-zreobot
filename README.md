@@ -25,6 +25,30 @@ Compose 部署时，对应设置 `ALLOWED_GROUP_IDS=123456789,987654321` 和 `AL
 
 普通指令向名单内的群成员和私聊用户开放。管理员指令允许白名单私聊用户执行；在白名单群内按 OneBot v11 的 `sender.role` 识别群主和管理员；事件缺少角色时，通过 `get_group_member_info` 获取当前群成员身份。权限无法确认或普通调用时回复“没有权限”。名单外的群和私聊均静默忽略。
 
+## Minecraft 在线玩家查询
+
+在白名单群发送 `/list` 可查询该群绑定的 Minecraft 服务器。多个群可以共用一台服务器。未绑定时回复“未配置 RCON”。连接、认证、命令执行或响应解析失败时回复“RCON 异常”，详情记入机器人日志。
+
+本地在 `config/config.yaml` 中配置群服映射。将服务器地址和密码替换为实际值。
+
+```yaml
+rcon:
+  timeout: 3s
+  servers:
+    main:
+      address: "127.0.0.1:25575"
+      password: "填写密码"
+  group_servers:
+    "123456789": main
+    "987654321": main
+```
+
+生产环境在 `--env-file` 指定的文件中将同一结构填入 `RCON_CONFIG`，使用单引号包裹单行 JSON。配置留空时，白名单群发送 `/list` 会收到“未配置 RCON”。
+
+```dotenv
+RCON_CONFIG='{"timeout":"3s","servers":{"main":{"address":"127.0.0.1:25575","password":"填写密码"}},"group_servers":{"123456789":"main","987654321":"main"}}'
+```
+
 ## 单机容器部署
 
 每套 Compose 部署只维护一份环境文件。以根目录的 `.env.example` 为模板，开发时使用 `.env`，部署时用 `--env-file` 指定服务器上的文件。ZeroBot 的 `BOT_ENV=production`、`ONEBOT_WS_URL` 和 `ONEBOT_TOKEN` 都在这份文件中填写，Compose 在创建容器时注入。Shell 已导出的同名变量优先于环境文件中的值。`config/.prod.env.example` 仅供单独运行 ZeroBot 时参考。

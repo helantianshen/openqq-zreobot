@@ -3,5 +3,28 @@ onebot:
   token: ""
 
 access:
+  # 填写允许私聊的 QQ 号，例如 [100000001]
   allowed_private_ids: []
+  # 填写允许响应的群号，例如 [123456789, 987654321, 112233445]
   allowed_group_ids: []
+
+# 每个群绑定一台服务器，多个群可以共用服务器。地址填写主机和端口
+rcon:
+  timeout: 3s
+  servers: {}
+  group_servers: {}
+
+# 两个群共用生存服，第三个群使用创造服。启用时替换上方整段 rcon，并把实际群号加入 access.allowed_group_ids
+# rcon:
+#   timeout: 3s
+#   servers:
+#     survival:
+#       address: "127.0.0.1:25575"
+#       password: "填写生存服密码"
+#     creative:
+#       address: "127.0.0.1:25576"
+#       password: "填写创造服密码"
+#   group_servers:
+#     "123456789": survival
+#     "987654321": survival
+#     "112233445": creative
