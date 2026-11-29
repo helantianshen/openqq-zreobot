@@ -3,7 +3,7 @@ onebot:
   token: ""
 
 access:
-  # 填写允许私聊的 QQ 号，例如 [100000001]
+  # 填写允许私聊的 QQ 号，例如 [100000001, 100000002]
   allowed_private_ids: []
   # 填写允许响应的群号，例如 [123456789, 987654321, 112233445]
   allowed_group_ids: []
@@ -13,8 +13,10 @@ rcon:
   timeout: 3s
   servers: {}
   group_servers: {}
+  private_user_servers: {}
 
 # 两个群共用生存服，第三个群使用创造服。启用时替换上方整段 rcon，并把实际群号加入 access.allowed_group_ids
+# 私聊授权的 QQ 号需加入 access.allowed_private_ids。* 表示加载配置时服务器列表中的全部服
 # rcon:
 #   timeout: 3s
 #   servers:
@@ -28,3 +30,6 @@ rcon:
 #     "123456789": survival
 #     "987654321": survival
 #     "112233445": creative
+#   private_user_servers:
+#     "100000001": ["*"]
+#     "100000002": [survival]

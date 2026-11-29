@@ -63,7 +63,7 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	cfg.RCON, err = parseRCONConfig(rconJSON)
+	cfg.RCON, err = parseRCONConfig(rconJSON, cfg.AllowedPrivateIDs)
 	if err != nil {
 		return Config{}, err
 	}

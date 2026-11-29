@@ -1,4 +1,4 @@
-// 群聊 RCON 指令的名称、用法与匹配规则
+// RCON 指令的名称、用法与匹配规则
 package app
 
 import (
@@ -14,9 +14,10 @@ import (
 const rconMatchKey = "rconMatch"
 
 type rconRoute struct {
-	name    string
-	command minecraft.Command
-	usage   string
+	name        string
+	command     minecraft.Command
+	params      string
+	privateOnly bool
 }
 
 type rconMatch struct {
@@ -28,9 +29,13 @@ type rconMatch struct {
 
 var publicRCONRoutes = []rconRoute{
 	{
+		name:        "/list",
+		command:     minecraft.List,
+		privateOnly: true, // 群聊 /list 保留完整消息匹配
+	},
+	{
 		name:    "/tps",
 		command: minecraft.TickQuery,
-		usage:   "/tps",
 	},
 }
 
@@ -38,58 +43,66 @@ var adminRCONRoutes = []rconRoute{
 	{
 		name:    "/kick",
 		command: minecraft.Kick,
-		usage:   "/kick <玩家名> [原因]",
+		params:  "<玩家名> [原因]",
 	},
 	{
 		name:    "/ban",
 		command: minecraft.Ban,
-		usage:   "/ban <玩家名> [原因]",
+		params:  "<玩家名> [原因]",
 	},
 	{
 		name:    "/unban",
 		command: minecraft.Pardon,
-		usage:   "/unban <玩家名>",
+		params:  "<玩家名>",
 	},
 	{
 		name:    "/banip",
 		command: minecraft.BanIP,
-		usage:   "/banip <IPv4|玩家名> [原因]",
+		params:  "<IPv4|玩家名> [原因]",
 	},
 	{
 		name:    "/unbanip",
 		command: minecraft.PardonIP,
-		usage:   "/unbanip <IPv4>",
+		params:  "<IPv4>",
 	},
 	{
 		name:    "/banlist",
 		command: minecraft.BanList,
-		usage:   "/banlist [players|ips]",
+		params:  "[players|ips]",
 	},
 	{
 		name:    "/weather",
 		command: minecraft.Weather,
-		usage:   "/weather <clear|rain|thunder> [时长]",
+		params:  "<clear|rain|thunder> [时长]",
 	},
 }
 
-func registerGroupRCON(engine *zero.Engine, commands *minecraft.Commands, routes []rconRoute) {
-	engine.OnMessage(zero.OnlyGroup, matchGroupRCON(routes)).Handle(func(ctx *zero.Ctx) {
+func registerRCON(engine *zero.Engine, commands *minecraft.Commands, routes []rconRoute) {
+	engine.OnMessage(matchRCON(routes)).Handle(func(ctx *zero.Ctx) {
 		matched := ctx.State[rconMatchKey].(*rconMatch)
-		if matched.hasNonText {
-			handler.ReplyToGroup(ctx, "用法："+matched.route.usage)
-			return
-		}
 		handler.RunRCON(ctx, commands, handler.RCONRequest{
-			Command:   matched.route.command,
-			Usage:     matched.route.usage,
-			Arguments: matched.arguments,
-			Role:      matched.role,
+			Command:    matched.route.command,
+			Usage:      matched.route.usage(zero.OnlyPrivate(ctx)),
+			Arguments:  matched.arguments,
+			Role:       matched.role,
+			HasNonText: matched.hasNonText,
 		})
 	})
 }
 
-// matchGroupRCON 匹配完整的指令名，在鉴权前保留参数原文
-func matchGroupRCON(routes []rconRoute) zero.Rule {
+func (route rconRoute) usage(private bool) string {
+	usage := route.name
+	if private {
+		usage += " [--server <服务器标识>]"
+	}
+	if route.params != "" {
+		usage += " " + route.params
+	}
+	return usage
+}
+
+// matchRCON 匹配完整的指令名，在鉴权前保留参数原文
+func matchRCON(routes []rconRoute) zero.Rule {
 	return func(ctx *zero.Ctx) bool {
 		segments := ctx.Event.Message
 		if len(segments) == 0 || segments[0].Type != "text" {
@@ -120,7 +133,7 @@ func matchGroupRCON(routes []rconRoute) zero.Rule {
 			name, arguments = text[:i], text[i:]
 		}
 		for _, route := range routes {
-			if route.name == name {
+			if route.name == name && (!route.privateOnly || zero.OnlyPrivate(ctx)) {
 				ctx.State[rconMatchKey] = &rconMatch{
 					route:      route,
 					arguments:  arguments,

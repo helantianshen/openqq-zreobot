@@ -10,42 +10,41 @@ import (
 
 var listResponsePattern = regexp.MustCompile(`^There are (\d+) of a max of (\d+) players online: ?(.*)$`)
 
-// OnlinePlayers 是 /list 命令解析后的在线玩家信息
-type OnlinePlayers struct {
-	Online int
-	Max    int
-	Names  []string
+type onlinePlayers struct {
+	online int
+	max    int
+	names  []string
 }
 
-// ListPlayers 查询当前群绑定服务器的在线人数和玩家名单
-func (c *Commands) ListPlayers(groupID int64) (OnlinePlayers, error) {
-	serverID, ok := c.groupServers[groupID]
-	if !ok {
-		return OnlinePlayers{}, ErrNotConfigured
-	}
-	raw, err := c.execute(serverID, "list")
-	if err != nil {
-		return OnlinePlayers{}, fmt.Errorf("服务器 %s：%w", serverID, err)
-	}
+func listReply(_ commandArguments, raw string) (commandReply, error) {
 	players, err := parseList(raw)
 	if err != nil {
-		return OnlinePlayers{}, fmt.Errorf("服务器 %s：%w", serverID, err)
+		return commandReply{}, err
 	}
-	return players, nil
+	if players.online == 0 {
+		return commandReply{text: fmt.Sprintf("当前无人在线（0/%d）", players.max)}, nil
+	}
+	text := fmt.Sprintf(
+		"当前在线 %d/%d 人：%s",
+		players.online,
+		players.max,
+		strings.Join(players.names, "、"),
+	)
+	return commandReply{text: text}, nil
 }
 
-func parseList(raw string) (OnlinePlayers, error) {
+func parseList(raw string) (onlinePlayers, error) {
 	match := listResponsePattern.FindStringSubmatch(strings.TrimSpace(raw))
 	if match == nil {
-		return OnlinePlayers{}, errors.New("无法解析 /list 响应")
+		return onlinePlayers{}, errors.New("无法解析 /list 响应")
 	}
 	online, err := strconv.Atoi(match[1])
 	if err != nil {
-		return OnlinePlayers{}, err
+		return onlinePlayers{}, err
 	}
 	capacity, err := strconv.Atoi(match[2])
 	if err != nil {
-		return OnlinePlayers{}, err
+		return onlinePlayers{}, err
 	}
 	var names []string
 	for part := range strings.SplitSeq(match[3], ",") {
@@ -54,11 +53,11 @@ func parseList(raw string) (OnlinePlayers, error) {
 		}
 	}
 	if online != len(names) {
-		return OnlinePlayers{}, errors.New("在线人数与玩家列表不一致")
+		return onlinePlayers{}, errors.New("在线人数与玩家列表不一致")
 	}
-	return OnlinePlayers{
-		Online: online,
-		Max:    capacity,
-		Names:  names,
+	return onlinePlayers{
+		online: online,
+		max:    capacity,
+		names:  names,
 	}, nil
 }
