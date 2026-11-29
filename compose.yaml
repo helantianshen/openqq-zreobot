@@ -29,6 +29,8 @@ services:
       LETTA_PG_URI: postgresql://${POSTGRES_USER:?}:${POSTGRES_PASSWORD:?}@postgres:5432/${POSTGRES_DB:?}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_API_BASE: ${OPENAI_API_BASE:?}
+      LETTA_DEFAULT_LLM_HANDLE: ${LETTA_DEFAULT_LLM_HANDLE:?}
+      LETTA_DEFAULT_EMBEDDING_HANDLE: ${LETTA_DEFAULT_EMBEDDING_HANDLE:?}
     volumes:
       - letta_data:/root/.letta
 
