@@ -17,7 +17,9 @@ func executeRCON(address, password, command string, timeout time.Duration) (stri
 	if err != nil {
 		return "", fmt.Errorf("连接 RCON 失败：%w", err)
 	}
+	// 原始连接由调用方关闭，库可能已在认证或命令失败时关闭连接
 	defer conn.Close()
+
 	if err := conn.SetDeadline(deadline); err != nil {
 		return "", fmt.Errorf("设置 RCON 超时失败：%w", err)
 	}
@@ -29,6 +31,7 @@ func executeRCON(address, password, command string, timeout time.Duration) (stri
 	if err != nil {
 		return "", fmt.Errorf("执行 RCON 命令失败：%w", err)
 	}
+	// 库在读取超时时可能返回已收到的部分响应，因此要检查截止时间
 	if time.Now().After(deadline) {
 		return "", fmt.Errorf("读取 RCON 命令结果：%w", os.ErrDeadlineExceeded)
 	}

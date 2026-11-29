@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/helantianshen/openqq-zerobot/internal/config"
+
 	zero "github.com/wdvxdr1123/ZeroBot"
 )
 
@@ -23,30 +24,33 @@ func allowMessage(cfg config.Config) zero.Rule {
 
 // requireAdmin 在来源白名单通过后放行私聊，群聊按当前群的发送者角色鉴权
 func requireAdmin(ctx *zero.Ctx) bool {
-	if ctx.Event.MessageType == "private" {
+	switch ctx.Event.MessageType {
+	case "private":
 		return true
-	}
-	if ctx.Event.MessageType == "group" {
-		role := ""
-		if ctx.Event.Sender != nil {
-			role = ctx.Event.Sender.Role
-		}
-		// OpenQQ 的群消息可能省略角色，此时按当前群和发送者查询最新成员资料
-		if role == "" {
-			rsp := ctx.CallAction("get_group_member_info", zero.Params{
-				"group_id": ctx.Event.GroupID,
-				"user_id":  ctx.Event.UserID,
-				"no_cache": true,
-			})
-			if rsp.Status == "ok" {
-				role = rsp.Data.Get("role").String()
-			}
-		}
+	case "group":
+		role := groupSenderRole(ctx)
 		if role == "owner" || role == "admin" {
 			return true
 		}
 	}
-	ctx.Break()
+
 	ctx.Send("没有权限")
 	return false
+}
+
+// groupSenderRole 在 OpenQQ 省略消息角色时查询当前群的成员资料
+func groupSenderRole(ctx *zero.Ctx) string {
+	if role := ctx.Event.Sender.Role; role != "" {
+		return role
+	}
+
+	response := ctx.CallAction("get_group_member_info", zero.Params{
+		"group_id": ctx.Event.GroupID,
+		"user_id":  ctx.Event.UserID,
+		"no_cache": true,
+	})
+	if response.Status != "ok" {
+		return ""
+	}
+	return response.Data.Get("role").String()
 }

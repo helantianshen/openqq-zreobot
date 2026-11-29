@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/helantianshen/openqq-zerobot/internal/minecraft"
+
 	zero "github.com/wdvxdr1123/ZeroBot"
 )
 
@@ -27,6 +28,12 @@ func List(commands *minecraft.Commands) zero.Handler {
 			ctx.Send(fmt.Sprintf("当前无人在线（0/%d）", players.Max))
 			return
 		}
-		ctx.Send(fmt.Sprintf("当前在线 %d/%d 人：%s", players.Online, players.Max, strings.Join(players.Names, "、")))
+		reply := fmt.Sprintf(
+			"当前在线 %d/%d 人：%s",
+			players.Online,
+			players.Max,
+			strings.Join(players.Names, "、"),
+		)
+		ctx.Send(reply)
 	}
 }

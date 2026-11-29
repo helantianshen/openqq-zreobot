@@ -17,12 +17,13 @@ type RCONConfig struct {
 	GroupServers map[int64]string
 }
 
-// RCONServer 保存服务器地址和凭据
+// RCONServer 保存服务器地址和凭据，地址格式为主机和端口
 type RCONServer struct {
 	Address  string `json:"address"`
 	Password string `json:"password"`
 }
 
+// encodeRCONSection 将 Viper 读取的 YAML 转成 JSON，供两种配置来源共用校验
 func encodeRCONSection(section any) ([]byte, error) {
 	data, err := json.Marshal(section)
 	if err != nil {
@@ -64,7 +65,10 @@ func parseRCONConfig(data []byte) (RCONConfig, error) {
 		host, port, err := net.SplitHostPort(server.Address)
 		portNumber, portErr := strconv.ParseUint(port, 10, 16)
 		if err != nil || strings.TrimSpace(host) == "" || portErr != nil || portNumber == 0 {
-			return RCONConfig{}, fmt.Errorf("rcon.servers.%s.address 必须使用主机:端口格式", name)
+			return RCONConfig{}, fmt.Errorf(
+				"rcon.servers.%s.address 必须使用主机:端口格式",
+				name,
+			)
 		}
 		if server.Password == "" {
 			return RCONConfig{}, fmt.Errorf("rcon.servers.%s.password 不能为空", name)
@@ -72,9 +76,12 @@ func parseRCONConfig(data []byte) (RCONConfig, error) {
 	}
 
 	for group, server := range raw.GroupServers {
-		id, err := strconv.ParseInt(group, 10, 64)
-		if err != nil || id <= 0 || strconv.FormatInt(id, 10) != group {
+		id, ok := parsePositiveID(group)
+		if !ok {
 			return RCONConfig{}, errors.New("rcon.group_servers 的键必须是正整数群号")
+		}
+		if _, exists := cfg.GroupServers[id]; exists {
+			return RCONConfig{}, fmt.Errorf("rcon.group_servers 中群 %d 重复绑定", id)
 		}
 		if _, ok := cfg.Servers[server]; !ok {
 			return RCONConfig{}, fmt.Errorf("rcon.group_servers 中群 %d 引用了未配置的服务器", id)
