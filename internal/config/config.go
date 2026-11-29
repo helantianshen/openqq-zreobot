@@ -2,6 +2,7 @@
 package config
 
 import (
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"net/url"
@@ -33,9 +34,10 @@ func Load() (Config, error) {
 		cfg.OneBotToken = os.Getenv("ONEBOT_TOKEN")
 		rconJSON = []byte(strings.TrimSpace(os.Getenv("RCON_CONFIG")))
 		ai = aiSettings{
-			groupID: os.Getenv("AI_GROUP_ID"),
-			baseURL: os.Getenv("LETTA_BASE_URL"),
-			agentID: os.Getenv("LETTA_AGENT_ID"),
+			groupID:     os.Getenv("AI_GROUP_ID"),
+			baseURL:     os.Getenv("LETTA_BASE_URL"),
+			agentID:     os.Getenv("LETTA_AGENT_ID"),
+			groupAgents: os.Getenv("AI_GROUP_AGENTS"),
 			redis: redisSettings{
 				address:      os.Getenv("AI_REDIS_ADDRESS"),
 				bufferLimit:  os.Getenv("AI_REDIS_BUFFER_LIMIT"),
@@ -51,10 +53,15 @@ func Load() (Config, error) {
 		}
 		cfg.OneBotURL = reader.GetString("onebot.ws_url")
 		cfg.OneBotToken = reader.GetString("onebot.token")
+		groupAgents, err := json.Marshal(reader.Get("ai.groups"))
+		if err != nil {
+			return Config{}, errors.New("ai.groups 无法解析为群号到 Agent ID 的映射")
+		}
 		ai = aiSettings{
-			groupID: reader.GetString("ai.group_id"),
-			baseURL: reader.GetString("ai.letta_base_url"),
-			agentID: reader.GetString("ai.letta_agent_id"),
+			groupID:     reader.GetString("ai.group_id"),
+			baseURL:     reader.GetString("ai.letta_base_url"),
+			agentID:     reader.GetString("ai.letta_agent_id"),
+			groupAgents: string(groupAgents),
 			redis: redisSettings{
 				address:      reader.GetString("ai.redis.address"),
 				bufferLimit:  reader.GetString("ai.redis.buffer_limit"),
@@ -62,7 +69,6 @@ func Load() (Config, error) {
 				contextLimit: reader.GetString("ai.redis.context_limit"),
 			},
 		}
-		var err error
 		rconJSON, err = encodeRCONSection(reader.Get("rcon"))
 		if err != nil {
 			return Config{}, err

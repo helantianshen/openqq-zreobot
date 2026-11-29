@@ -29,9 +29,9 @@ Compose 部署时，对应设置 `ALLOWED_GROUP_IDS=123456789,987654321` 和 `AL
 
 请从消息开头发送指令，例如 `/tps`。夹在正文中或放在引用、提及之后的命令不会触发。
 
-## 测试群文字和图片问答
+## 群聊文字和图片问答
 
-在 Letta 中为测试群配置专用 Agent。JSON 模板中有对话模型、提示词和本服资料。
+在 Letta 中为每个启用 AI 的群创建专用 Agent。JSON 模板中有对话模型、提示词和本服资料。
 
 ### 填写 Agent 配置
 
@@ -49,16 +49,27 @@ curl --fail-with-body --json @config/letta-agent.json http://127.0.0.1:8283/v1/a
 
 ### 将 QQ 群绑定到 Agent
 
-将测试群加入 `access.allowed_group_ids`，在开发配置中填写该群号、Letta 根地址和专用 Agent ID。
+将启用 AI 的群加入 `access.allowed_group_ids`，再在 `ai.groups` 中填写群号和 Agent ID。Letta 地址由各群共用。
 
 ```yaml
+access:
+  allowed_group_ids: [123456789, 987654321]
 ai:
-  group_id: 123456789
   letta_base_url: "http://127.0.0.1:8283"
-  letta_agent_id: "agent-123e4567-e89b-42d3-8456-426614174000"
+  groups:
+    "123456789": "agent-123e4567-e89b-42d3-8456-426614174000"
+    "987654321": "agent-223e4567-e89b-42d3-8456-426614174001"
 ```
 
-Compose 部署时，将测试群加入 `ALLOWED_GROUP_IDS`，并在同一份环境文件中设置 `AI_GROUP_ID`、`LETTA_BASE_URL` 和 `LETTA_AGENT_ID`。三项留空时关闭群问答。使用自定义 Letta 端口时，将该端口填入 Letta 地址。
+Compose 部署时，在同一份环境文件中填写 `ALLOWED_GROUP_IDS`、`LETTA_BASE_URL` 和 `AI_GROUP_AGENTS`。群映射使用单行 JSON。
+
+```dotenv
+ALLOWED_GROUP_IDS=123456789,987654321
+LETTA_BASE_URL=http://127.0.0.1:8283
+AI_GROUP_AGENTS='{"123456789":"agent-123e4567-e89b-42d3-8456-426614174000","987654321":"agent-223e4567-e89b-42d3-8456-426614174001"}'
+```
+
+旧的 `ai.group_id` 和 `ai.letta_agent_id` 或 `AI_GROUP_ID` 和 `LETTA_AGENT_ID` 仍可使用，也可以与新映射合并。同一个群的两处绑定须一致，每个 Agent 只绑定一个群。各群分别保存对话和 Redis 上下文，也能同时提问。
 
 启动后在测试群发送 `@机器人 新手第一天要准备什么？`。识图时，在同一条消息里发 `@机器人`、一张图片和问题，例如“这张图里从左到右是什么颜色？”。也可以只提及机器人并附图，机器人会描述图片。图片由 OpenQQ 的 `get_image` 提供，支持不超过 16 MiB 的 PNG、JPEG 和 WebP。机器人会引用原消息回复。
 

@@ -55,6 +55,7 @@ services:
       ONEBOT_TOKEN: ${ONEBOT_TOKEN:?请填写 OneBot 访问令牌}
       RCON_CONFIG: "${RCON_CONFIG:-}"
       AI_GROUP_ID: "${AI_GROUP_ID:-}"
+      AI_GROUP_AGENTS: "${AI_GROUP_AGENTS:-}"
       LETTA_BASE_URL: "${LETTA_BASE_URL:-}"
       LETTA_AGENT_ID: "${LETTA_AGENT_ID:-}"
       AI_REDIS_ADDRESS: "${AI_REDIS_ADDRESS:-}"

@@ -8,11 +8,16 @@ access:
   # 填写允许响应的群号，例如 [123456789, 987654321, 112233445]
   allowed_group_ids: []
 
-# 三项留空关闭群问答。启用时将测试群加入群白名单，填写 Letta 根地址和预建 Agent ID
+# 启用 AI 的群需加入群白名单，每群绑定独立的 Agent
 # 对话模型、提示词、记忆块和工具见 config/letta-agent.json.example
 ai:
-  group_id: ""
   letta_base_url: ""
+  groups: {}
+  # groups:
+  #   "123456789": "agent-123e4567-e89b-42d3-8456-426614174000"
+  #   "987654321": "agent-223e4567-e89b-42d3-8456-426614174001"
+  # 旧单群配置，已有部署可继续使用
+  group_id: ""
   letta_agent_id: ""
   redis:
     # 填写 Redis 的主机和端口以启用群聊上下文
