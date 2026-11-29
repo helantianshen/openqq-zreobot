@@ -25,17 +25,17 @@ Compose 部署时，对应设置 `ALLOWED_GROUP_IDS=123456789,987654321` 和 `AL
 
 `/ping` 向名单内的群成员和私聊用户开放，白名单私聊用户也可执行 `/ping-admin`。在白名单群内，机器人按 OneBot v11 的 `sender.role` 识别群主和管理员。事件缺少角色时，通过 `get_group_member_info` 查询群成员身份。名单外的群和私聊均静默忽略。
 
-在白名单群发送 `/help` 查看普通指令。群主和管理员可发送 `/help-admin` 查看管理指令。新增的帮助和 Minecraft 指令均在群聊使用。
+在白名单群或私聊中发送 `/help` 查看普通指令。白名单私聊用户、群主和群管理员可发送 `/help-admin` 查看管理指令。
 
 请从消息开头发送指令，例如 `/tps`。夹在正文中或放在引用、提及之后的命令不会触发。
 
-## Minecraft 在线玩家查询
+## Minecraft 指令与服务器授权
 
 在白名单群发送 `/list` 可查询该群绑定的 Minecraft 服务器。多个群可以共用一台服务器。未绑定时回复“未配置 RCON”。连接、认证、命令执行或响应解析失败时回复“RCON 异常”，详情记入机器人日志。
 
-`/tps` 查询 Java 版 1.20.3 及更新版本服务器的 TPS、MSPT 和运行状态。踢人、封禁、解封、封禁名单和天气指令由群主和管理员执行。IP 管理指令支持 IPv4。机器人会记录写操作的操作者、目标服和执行结果，日志中的命令会省略原因文本。
+`/tps` 查询 Java 版 1.20.3 及更新版本服务器的 TPS、MSPT 和运行状态。在群里，踢人、封禁、解封、封禁名单和天气指令由群主和管理员执行。IP 管理指令支持 IPv4。机器人会记录写操作的操作者、目标服和执行结果，日志中的命令会省略原因文本。
 
-本地在 `config/config.yaml` 中配置群服映射。将服务器地址和密码替换为实际值。
+本地在 `config/config.yaml` 中配置群绑定和私聊服务器授权。将示例地址、密码和 QQ 号替换为实际值。
 
 ```yaml
 rcon:
@@ -47,12 +47,20 @@ rcon:
   group_servers:
     "123456789": main
     "987654321": main
+  private_user_servers:
+    "100000001": ["*"]
+    "100000002": [main]
 ```
 
-生产环境在 `--env-file` 指定的文件中将同一结构填入 `RCON_CONFIG`，使用单引号包裹单行 JSON。配置留空时，白名单群发送 `/list` 会收到“未配置 RCON”。
+`private_user_servers` 中的 QQ 号还需加入 `access.allowed_private_ids`。白名单私聊用户可以查询和管理自己获授权的服务器。`["*"]` 表示本次加载的全部 `rcon.servers`，省略授权时该用户没有可访问的服务器。
+
+群里发送 `/servers` 会显示绑定服。私聊中发送 `/servers` 会列出授权服。有一台授权服时，可以直接发送 `/list` 或 `/kick Steve 请重连`。有多台时，在指令名后加 `--server <服务器标识>`，例如 `/kick --server main Steve 请重连`。标识含空格时使用双引号。
+
+生产环境在 `--env-file` 指定的文件中将同一结构填入 `RCON_CONFIG`，使用单引号包裹单行 JSON。用 `ALLOWED_PRIVATE_IDS` 设置私聊白名单。
 
 ```dotenv
-RCON_CONFIG='{"timeout":"3s","servers":{"main":{"address":"127.0.0.1:25575","password":"填写密码"}},"group_servers":{"123456789":"main","987654321":"main"}}'
+ALLOWED_PRIVATE_IDS=100000001,100000002
+RCON_CONFIG='{"timeout":"3s","servers":{"main":{"address":"127.0.0.1:25575","password":"填写密码"}},"group_servers":{"123456789":"main","987654321":"main"},"private_user_servers":{"100000001":["*"],"100000002":["main"]}}'
 ```
 
 ## 单机容器部署

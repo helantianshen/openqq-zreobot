@@ -4,17 +4,20 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 )
 
-// RCONConfig 保存按群路由的 Minecraft RCON 配置
+// RCONConfig 保存服务器、群绑定与私聊用户的服务器授权
 type RCONConfig struct {
-	Timeout      time.Duration
-	Servers      map[string]RCONServer
-	GroupServers map[int64]string
+	Timeout            time.Duration
+	Servers            map[string]RCONServer
+	GroupServers       map[int64]string
+	PrivateUserServers map[int64][]string
 }
 
 // RCONServer 保存服务器地址和凭据，地址格式为主机和端口
@@ -32,11 +35,12 @@ func encodeRCONSection(section any) ([]byte, error) {
 	return data, nil
 }
 
-func parseRCONConfig(data []byte) (RCONConfig, error) {
+func parseRCONConfig(data []byte, allowedPrivateIDs map[int64]struct{}) (RCONConfig, error) {
 	var raw struct {
-		Timeout      string                `json:"timeout"`
-		Servers      map[string]RCONServer `json:"servers"`
-		GroupServers map[string]string     `json:"group_servers"`
+		Timeout            string                `json:"timeout"`
+		Servers            map[string]RCONServer `json:"servers"`
+		GroupServers       map[string]string     `json:"group_servers"`
+		PrivateUserServers map[string][]string   `json:"private_user_servers"`
 	}
 
 	if len(data) > 0 {
@@ -46,9 +50,10 @@ func parseRCONConfig(data []byte) (RCONConfig, error) {
 	}
 
 	cfg := RCONConfig{
-		Timeout:      3 * time.Second,
-		Servers:      raw.Servers,
-		GroupServers: make(map[int64]string, len(raw.GroupServers)),
+		Timeout:            3 * time.Second,
+		Servers:            raw.Servers,
+		GroupServers:       make(map[int64]string, len(raw.GroupServers)),
+		PrivateUserServers: make(map[int64][]string, len(raw.PrivateUserServers)),
 	}
 	if raw.Timeout != "" {
 		timeout, err := time.ParseDuration(raw.Timeout)
@@ -87,6 +92,34 @@ func parseRCONConfig(data []byte) (RCONConfig, error) {
 			return RCONConfig{}, fmt.Errorf("rcon.group_servers 中群 %d 引用了未配置的服务器", id)
 		}
 		cfg.GroupServers[id] = server
+	}
+
+	allServerIDs := slices.Sorted(maps.Keys(cfg.Servers))
+	for user, serverIDs := range raw.PrivateUserServers {
+		id, ok := parsePositiveID(user)
+		if !ok {
+			return RCONConfig{}, errors.New("rcon.private_user_servers 的键必须是正整数 QQ 号")
+		}
+		if _, allowed := allowedPrivateIDs[id]; !allowed {
+			return RCONConfig{}, fmt.Errorf("rcon.private_user_servers 中 QQ %d 不在私聊白名单", id)
+		}
+		if _, exists := cfg.PrivateUserServers[id]; exists {
+			return RCONConfig{}, fmt.Errorf("rcon.private_user_servers 中 QQ %d 重复配置", id)
+		}
+		if len(serverIDs) == 1 && serverIDs[0] == "*" {
+			cfg.PrivateUserServers[id] = allServerIDs
+			continue
+		}
+		for _, serverID := range serverIDs {
+			if serverID == "*" {
+				return RCONConfig{}, fmt.Errorf("rcon.private_user_servers 中 QQ %d 的 * 必须单独使用", id)
+			}
+			if _, exists := cfg.Servers[serverID]; !exists {
+				return RCONConfig{}, fmt.Errorf("rcon.private_user_servers 中 QQ %d 引用了未配置的服务器 %q", id, serverID)
+			}
+		}
+		slices.Sort(serverIDs)
+		cfg.PrivateUserServers[id] = slices.Compact(serverIDs)
 	}
 	return cfg, nil
 }
