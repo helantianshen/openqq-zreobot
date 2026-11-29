@@ -6,22 +6,35 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"strconv"
+	"strings"
 
 	"github.com/spf13/viper"
 )
 
-// Config 保存连接 OneBot 服务所需的地址和访问令牌
+// Config 保存 OneBot 连接和群聊、私聊访问配置
 type Config struct {
-	OneBotURL   string
-	OneBotToken string
+	OneBotURL         string
+	OneBotToken       string
+	AllowedGroupIDs   map[int64]struct{}
+	AllowedPrivateIDs map[int64]struct{}
 }
 
 // Load 在生产环境读取进程环境变量，在开发环境读取仓库根目录下的 config/config.yaml
 func Load() (Config, error) {
 	var cfg Config
+	var readIDs func(string) (map[int64]struct{}, error)
 	if os.Getenv("BOT_ENV") == "production" {
 		cfg.OneBotURL = os.Getenv("ONEBOT_WS_URL")
 		cfg.OneBotToken = os.Getenv("ONEBOT_TOKEN")
+		readIDs = func(key string) (map[int64]struct{}, error) {
+			name := strings.ToUpper(key)
+			raw := strings.TrimSpace(os.Getenv(name))
+			if raw == "" {
+				return nil, nil
+			}
+			return parseIDs(name, strings.Split(raw, ","))
+		}
 	} else {
 		reader := viper.New()
 		reader.SetConfigFile("config/config.yaml")
@@ -30,6 +43,27 @@ func Load() (Config, error) {
 		}
 		cfg.OneBotURL = reader.GetString("onebot.ws_url")
 		cfg.OneBotToken = reader.GetString("onebot.token")
+		readIDs = func(key string) (map[int64]struct{}, error) {
+			name := "access." + key
+			raw := reader.Get(name)
+			if raw == nil {
+				return nil, nil
+			}
+			entries, ok := raw.([]any)
+			if !ok {
+				return nil, fmt.Errorf("%s 必须是号码列表", name)
+			}
+			values := make([]string, 0, len(entries))
+			for i, entry := range entries {
+				switch entry.(type) {
+				case int, int64, uint64, string:
+					values = append(values, fmt.Sprint(entry))
+				default:
+					return nil, fmt.Errorf("%s 第 %d 项必须是正整数", name, i+1)
+				}
+			}
+			return parseIDs(name, values)
+		}
 	}
 	endpoint, err := url.Parse(cfg.OneBotURL)
 	if err != nil || endpoint.Hostname() == "" || (endpoint.Scheme != "ws" && endpoint.Scheme != "wss") {
@@ -38,5 +72,25 @@ func Load() (Config, error) {
 	if cfg.OneBotToken == "" {
 		return Config{}, errors.New("请配置 OneBot Access Token")
 	}
+	cfg.AllowedGroupIDs, err = readIDs("allowed_group_ids")
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.AllowedPrivateIDs, err = readIDs("allowed_private_ids")
+	if err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
+}
+
+func parseIDs(name string, values []string) (map[int64]struct{}, error) {
+	ids := make(map[int64]struct{}, len(values))
+	for i, value := range values {
+		id, err := strconv.ParseUint(strings.TrimSpace(value), 10, 63)
+		if err != nil || id == 0 {
+			return nil, fmt.Errorf("%s 第 %d 项必须是有效的正整数", name, i+1)
+		}
+		ids[int64(id)] = struct{}{}
+	}
+	return ids, nil
 }

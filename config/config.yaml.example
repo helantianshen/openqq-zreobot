@@ -1,3 +1,7 @@
 onebot:
   ws_url: "ws://127.0.0.1:3001"
   token: ""
+
+access:
+  allowed_private_ids: []
+  allowed_group_ids: []

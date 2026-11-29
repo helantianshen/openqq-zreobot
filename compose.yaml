@@ -48,6 +48,8 @@ services:
     environment:
       BOT_ENV: ${BOT_ENV:?}
       ONEBOT_WS_URL: ${ONEBOT_WS_URL:?}
+      ALLOWED_PRIVATE_IDS: "${ALLOWED_PRIVATE_IDS:-}"
+      ALLOWED_GROUP_IDS: "${ALLOWED_GROUP_IDS:-}"
       ONEBOT_TOKEN: ${ONEBOT_TOKEN:?请填写 OneBot 访问令牌}
     volumes:
       - "${STICKERS_DIR:?}:/stickers"
